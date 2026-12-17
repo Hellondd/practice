@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="ru"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Столовая колледжа | Очередь</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f1f3eb;color:#153f35;font:16px/1.43 "Segoe UI",Arial,sans-serif}
+main,aside{width:min(100%,470px);margin:auto}main{background:#fffef8;padding:22px;border-radius:20px;box-shadow:0 10px 24px #14292009}
+body{padding:24px 12px}header,.row{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+header{margin-bottom:20px;font-weight:700}header span,small{font-size:14px;color:#51665e}h1{font-size:26px;line-height:1.13;margin:0 0 15px;letter-spacing:-.6px}
+h2{font-size:18px;margin:12px 0 6px}p{margin:6px 0 12px}section{border-bottom:1px solid #d5dcd4;padding:5px 0 6px;margin-bottom:12px}
+.hero{background:#11483b;color:#fff;border-radius:14px;padding:18px;margin-bottom:15px}.hero small{color:#d2ede1}
+.big{font-size:clamp(34px,10vw,46px);line-height:1.1;letter-spacing:-1.6px;margin:6px 0;font-weight:700;color:#e1f991}
+.rate{font-size:27px;font-weight:700;color:#a33c10}button,a,select,label{display:block;color:#154637;border:1px solid #b8c9c0;background:transparent;border-radius:10px;padding:11px 12px;margin:9px 0 0;font:inherit;width:100%;text-align:center;text-decoration:none;cursor:pointer;font-weight:600}
+a:hover,button:hover,label:hover{background:#ecf4db}a:first-child,button{background:#164f40;color:white;border:0}a:first-child:hover,button:hover{background:#246251}
+label{text-align:left}input{accent-color:#164f40}aside{padding:14px 6px;color:#53675d;font-size:14px}aside label{border:0;padding:0;cursor:default}select{font-weight:400;background:#fffef8;text-align:left}table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}th,td{font-size:15px;text-align:right;padding:8px 0;border-bottom:1px solid #ddd}th:first-child,td:first-child{text-align:left}
+:focus-visible{outline:3px solid #df702d;outline-offset:2px}h1:focus{outline:0}
+@media(max-width:500px){body{padding:0}main{border-radius:0;padding:18px}aside{padding:14px 18px}}
+</style></head>
+<body><main><header>Столовая колледжа <span id="clock"></span></header><div id="view"></div></main>
+<aside><label for="mode">Учебные данные · режим показа</label>
+<select id="mode"><option value="fresh">Свежий замер</option><option value="edge">За 3 секунды до устаревания</option><option value="old">Замеру 10 минут</option><option value="none">Сегодня нет замеров</option><option value="stop">Раздача стоит</option><option value="low">Низкая точность</option><option value="few">Мало проверок</option></select></aside>
+<script>
+const view=document.querySelector('#view'), mode=document.querySelector('#mode'), clock=document.querySelector('#clock');
+const comparable=[6,11,8], percent=Math.round(100*comparable.filter(m=>m>7).length/comparable.length);
+const wait=Math.ceil(12*5/8);
+let start=Date.now(), sent='', lastState='';
+const age=()=>({old:600,edge:597}[mode.value]??120)+Math.floor((Date.now()-start)/1000);
+function state(){return mode.value==='none'?'none':age()>=600?'old':mode.value==='stop'?'stop':'ok'}
+const link=(id,text)=>'<a href="#'+id+'">'+text+'</a>';
+const home=link('home','К прогнозу'), hist=link('history','История прогнозов');
+function render(){
+ const page=location.hash.slice(1), s=state(), ok=s==='ok';
+ lastState=s;
+ const rows=[['12:00',5,4],['11:50',8,11],['11:40',6,mode.value==='low'?9:8],['11:30',4,4],['11:20',5,4]].slice(0,mode.value==='few'?4:5);
+ const hits=rows.filter(r=>Math.abs(r[1]-r[2])<=2).length;
+ const accuracy=rows.length<5?'Недостаточно проверок':hits>=4?'Высокая точность · '+hits+' из 5 в пределах ±2 минут':'Низкая точность · '+hits+' из 5. Заложите запас времени';
+ const why=link('why','Почему такой прогноз?');
+ const info='<div class="hero">Прогноз № 42 · 12:10<div class="big">'+wait+' минут</div>до начала обслуживания</div>';
+ const stale=s==='old'?'Данные устарели':s==='none'?'Пока нет замеров':'Прогноз недоступен';
+ const warning='<div class="hero">'+(s==='stop'?'<b>12 человек</b> · Обновлено в 12:10':'')+'<h2>'+stale+'</h2>'+(s==='stop'?'За последние пять минут очередь не двигалась.':'Дождитесь следующего замера.')+'</div>';
+ let html;
+ if(page==='why'){
+ html='<h1>Почему такой прогноз?</h1>'+(ok?
+ '<section><h2>Откуда взялись 8 минут</h2><p>За 5 минут к раздаче подошли 8 человек. В очереди ещё 12. При таком темпе ожидание составит 12 × 5 ÷ 8 = 7,5 минуты. Округляем вверх.</p></section>'+
+ '<section><h2>Почему вероятность 67%?</h2><p>Когда впереди стояли 12 человек, студенты ждали 6, 11 и 8 минут. Дважды из трёх ожидание превысило 7 минут.</p><p><b>Уверенность низкая.</b> Для сравнения есть всего три наблюдения.</p></section>'+
+ '<h2>Как проверяем точность</h2><p>Сравниваем пять прошлых прогнозов с фактом. Допускаем ошибку до двух минут в любую сторону.</p><p>Замер от 12:10 действует до 12:20. Темп может измениться раньше.</p>':warning)+'<nav>'+hist+home+'</nav>';
+ }else if(page==='history'){
+ html='<h1>История прогнозов</h1><p>Контрольные замеры за сегодня. Время ожидания в минутах.</p><table><thead><tr><th>Время</th><th>Прогноз</th><th>Факт</th><th>Разница*</th></tr></thead><tbody>'+rows.map(([t,p,f])=>'<tr><td>'+t+'</td><td>'+p+'</td><td>'+f+'</td><td>'+(f>p?'+':'')+(f-p)+'</td></tr>').join('')+'</tbody></table><small>* Факт минус прогноз</small><p><b>'+accuracy+'</b></p><section><h2>Ваш прогноз</h2>'+(['stop','none'].includes(mode.value)?'Нет записи для отзыва.':'№ 42 от 12:10 · 8 минут до раздачи<br><small>Без контрольного замера</small>')+'</section><nav>'+(['stop','none'].includes(mode.value)?'':link('feedback',sent?'Посмотреть отзыв':'Прогноз не совпал'))+home+'</nav>';
+ if(mode.value==='none')html='<h1>История прогнозов</h1>'+warning+'<nav>'+home+'</nav>';
+ }else if(page==='feedback'&&!['stop','none'].includes(mode.value)){
+ html='<h1>Прогноз не совпал</h1>'+info+(sent?'<h2 role="status">Спасибо за отзыв</h2><p>Ваша отметка «'+sent+'» относится к прогнозу № 42. Повторная отметка недоступна.</p>':
+ '<p>Сколько вы ждали до начала обслуживания по сравнению с прогнозом?</p><form><label><input type="radio" name="answer" required value="Ждал дольше"> Ждал дольше</label><label><input type="radio" name="answer" value="Ждал меньше"> Ждал меньше</label><button>Отправить отзыв</button></form>')+'<p><small>Учебная форма. Отметка остаётся в этой вкладке до перезагрузки страницы.</small></p><nav>'+hist+home+'</nav>';
+ }else{
+ html='<h1>Очередь сейчас</h1>'+(ok?'<div class="hero"><div class="row"><b>12 человек</b><small>Обновлено в 12:10</small></div><div class="big">Около '+wait+' минут</div>до раздачи</div>'+
+ '<section><b>Вероятность ждать дольше 7 минут</b><div class="rate">'+percent+'% · высокая</div><p>Уверенность низкая. Есть всего 3 похожих замера.</p></section>'+
+ '<section><b>Точность прошлых прогнозов</b><p>'+accuracy+'</p></section><p>Если на очередь есть только 7 минут, лучше подождать. Учтите время на дорогу и обед.</p>':warning)+'<nav>'+(ok?why:'')+hist+'</nav>';
+ }
+ view.innerHTML=html;
+ const h=view.querySelector('h1'); h.tabIndex=-1; h.focus({preventScroll:true}); window.scrollTo(0,0);
+ tick();
+}
+function tick(){
+ const t=age(); clock.textContent='Демо · '+String((12+Math.floor((600+t)/3600))%24).padStart(2,'0')+':'+String((10+Math.floor(t/60))%60).padStart(2,'0')+':'+String(t%60).padStart(2,'0');
+ if(state()!==lastState){if(!['#feedback','#history'].includes(location.hash))render();else lastState=state()}
+}
+view.onsubmit=e=>{e.preventDefault();if(!sent){sent=new FormData(e.target).get('answer');render()}};
+mode.onchange=()=>{start=Date.now();if(location.hash!=='#home')location.hash='home';render()};
+window.onhashchange=render;
+render();setInterval(tick,200);
+</script></body></html>
